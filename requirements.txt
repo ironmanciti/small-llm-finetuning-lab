@@ -1,0 +1,7 @@
+# Colab · Kaggle에 설치된 torch를 그대로 사용하고, 아래 라이브러리의 버전을 고정
+transformers==5.25.0
+trl==1.19.0
+peft==0.22.0
+accelerate==1.16.0
+datasets==5.2.0
+bitsandbytes==0.50.2
