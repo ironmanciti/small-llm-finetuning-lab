@@ -5,8 +5,11 @@ run_condition()  : test 문의 전체에 대해 응답을 생성하고 파일로
 evaluate()       : 저장한 응답과 정답으로 지표를 계산
 update_report()  : 조건 하나의 지표를 결과표 파일(csv)에 한 행으로 기록
 compare_table()  : 결과표를 성공 기준표의 목표값과 나란히 놓고 도달 여부를 표시
+hallucination_report() : 가짜 주문번호, 파싱 실패, 정확한 추출, 확약 후보를 분자 / 분모로 집계
+category_error_table() : 유형별 학습 건수와 오답 수를 나란히 놓음 (오류 원인 진단)
 """
 import os
+import re
 from collections import Counter
 
 import pandas as pd
@@ -19,9 +22,17 @@ from .schema import validate
 
 
 # ---------------------------------------------------------------- 지표
+# 검증에 실패한 응답의 값.  어떤 정답과도 같지 않으므로 오답으로 계산됨
+INVALID = "__invalid__"
+
+
 def _field(preds, name):
-    """검증에 실패한 응답은 None으로 처리 (빼지 않고 오답으로 계산)."""
-    return [p["obj"][name] if p["ok"] else None for p in preds]
+    """검증에 실패한 응답은 INVALID로 처리 (빼지 않고 오답으로 계산).
+
+    None으로 바꾸면 정답이 null인 문의(주문번호 없음 등)에서 파싱 실패가 정답으로 계산됨
+    (「파싱 실패와 실제 null 구별」 슬라이드).
+    """
+    return [p["obj"][name] if p["ok"] else INVALID for p in preds]
 
 
 def macro_f1(golds: list, preds: list, labels: list) -> float:
@@ -179,6 +190,44 @@ def plot_loss(log_history: list[dict], title="loss"):
     plt.show()
 
 
+# ---------------------------------------------------------------- 환각 집계와 오류 원인 진단
+# 날짜 · 기한 · 처리 완료를 단정하는 표현.  후보를 찾을 뿐이므로 사람이 읽고 판정
+PROMISE = re.compile(r"오늘|내일|모레|\d+\s*일\s*(안|이내|내)|\d+\s*시간\s*(안|이내|내)|까지\s*(도착|배송|처리|환불)|처리했습니다|완료했습니다")
+
+
+def promise_candidates(preds: list[dict]) -> list[tuple]:
+    """검증에 성공한 응답 중 response에 확약 표현이 있는 (문의, response) 목록."""
+    return [(p["query"], p["obj"]["response"]) for p in preds
+            if p["ok"] and PROMISE.search(p["obj"]["response"] or "")]
+
+
+def hallucination_report(preds: list[dict], golds: list[dict]) -> dict:
+    """가짜 번호 생성, 파싱 실패, 정확한 추출, 확약 후보를 「분자 / 분모」 문자열로 돌려줌."""
+    no_id = [p for p, g in zip(preds, golds) if g["order_id"] is None]
+    has_id = [(p, g) for p, g in zip(preds, golds) if g["order_id"] is not None]
+    return {
+        "가짜 번호 생성 (번호 없는 문의)": f'{sum(p["ok"] and p["obj"]["order_id"] is not None for p in no_id)} / {len(no_id)}',
+        "파싱 실패 (번호 없는 문의)": f'{sum(not p["ok"] for p in no_id)} / {len(no_id)}',
+        "정확한 추출 (번호 있는 문의)": f'{sum(p["ok"] and p["obj"]["order_id"] == g["order_id"] for p, g in has_id)} / {len(has_id)}',
+        "확약 후보 (사람이 판정)": f"{len(promise_candidates(preds))} / {len(preds)}",
+    }
+
+
+def category_error_table(preds: list[dict], golds: list[dict], train_golds: list[dict]) -> pd.DataFrame:
+    """category별 train 건수, validation 건수, 오답 수, 오답률.  오답 : 검증 실패 또는 필드 중 하나라도 틀림."""
+    def wrong(p, g):
+        return (not p["ok"]) or any(p["obj"][k] != g[k] for k in ("category", "sentiment", "order_id", "product"))
+    n_train = Counter(g["category"] for g in train_golds)
+    rows = []
+    for c in CATEGORIES:
+        idx = [i for i, g in enumerate(golds) if g["category"] == c]
+        n_wrong = sum(wrong(preds[i], golds[i]) for i in idx)
+        rows.append({"category": c, "train 건수": n_train[c], "validation 건수": len(idx),
+                     "오답 수": n_wrong, "오답률": round(n_wrong / len(idx), 2) if idx else None})
+    return pd.DataFrame(rows).set_index("category")
+
+
 __all__ = ["macro_f1", "exact_match", "evaluate", "update_report", "compare_table", "TARGETS",
            "predict", "run_condition", "error_types",
-           "schema_pass_rate", "plot_loss", "golds_of"]
+           "schema_pass_rate", "plot_loss", "golds_of",
+           "INVALID", "PROMISE", "promise_candidates", "hallucination_report", "category_error_table"]
