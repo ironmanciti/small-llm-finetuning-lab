@@ -3,6 +3,8 @@
 predict()        : 문의 한 건 처리  (build_messages -> chat -> validate)
 run_condition()  : test 문의 전체에 대해 응답을 생성하고 파일로 저장
 evaluate()       : 저장한 응답과 정답으로 지표를 계산
+update_report()  : 조건 하나의 지표를 결과표 파일(csv)에 한 행으로 기록
+compare_table()  : 결과표를 성공 기준표의 목표값과 나란히 놓고 도달 여부를 표시
 """
 import os
 from collections import Counter
@@ -44,6 +46,55 @@ def evaluate(preds: list[dict], golds: list[dict]) -> dict:
         "avg_in_tokens": sum(p["in_tokens"] for p in preds) / len(preds),
         "avg_sec": sum(p["sec"] for p in preds) / len(preds),
     }
+
+
+# ---------------------------------------------------------------- 결과표
+# 「미세조정 성공 기준표」 슬라이드의 목표값 (높을수록 좋은 지표)
+TARGETS = {"schema_rate": 0.95, "category_f1": 0.85, "sentiment_f1": 0.80,
+           "order_id_em": 0.95, "product_em": 0.90}
+
+# 결과표에 표시할 지표 이름
+METRIC_NAMES = {"schema_rate": "스키마 준수율", "category_f1": "category Macro F1",
+                "sentiment_f1": "sentiment Macro F1", "order_id_em": "order_id 정확히 일치",
+                "product_em": "product 정확히 일치", "avg_in_tokens": "평균 입력 토큰 수",
+                "avg_sec": "평균 응답 시간 (초)", "quality": "응답 품질 (6점 만점)"}
+
+
+def update_report(path: str, name: str, preds: list[dict], golds: list[dict]) -> pd.DataFrame:
+    """조건 하나의 지표를 결과표 파일에 한 행으로 기록하고, 결과표 전체를 돌려줌.
+
+    파일이 있으면 읽어서 같은 조건의 행은 새 값으로 바꾸고, 없는 조건은 행을 추가함.
+    실습 050(학습 전 Zero-shot · Few-shot)과 실습 070(학습 후 QLoRA SFT)이 같은 파일에 기록.
+    """
+    row = pd.DataFrame([{"condition": name, **evaluate(preds, golds)}]).set_index("condition")
+    if os.path.exists(path):
+        report = pd.read_csv(path, index_col="condition", encoding="utf-8-sig")
+        if name in report.index:
+            report.loc[name, row.columns] = row.loc[name]
+        else:
+            report = pd.concat([report, row])
+    else:
+        report = row
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    report.round(3).to_csv(path, encoding="utf-8-sig")
+    print(f"[{name}] 결과표에 기록 -> {path}   (조건 : {', '.join(report.index)})")
+    return report.round(3)
+
+
+def compare_table(report: pd.DataFrame, targets: dict = TARGETS) -> pd.DataFrame:
+    """지표를 행, 조건을 열로 놓고 목표값 열을 붙임.  목표값에 도달한 값 뒤에 ✓를 붙임."""
+    rows = []
+    for key in report.columns:
+        row = {"지표": METRIC_NAMES.get(key, key)}
+        for cond in report.index:
+            v = report.loc[cond, key]
+            if key in targets:
+                row[cond] = f"{v:.3f} ✓" if v >= targets[key] else f"{v:.3f}"
+            else:
+                row[cond] = f"{v:.2f}"
+        row["목표값"] = f"{targets[key]:.2f} 이상" if key in targets else "-"
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("지표")
 
 
 # ---------------------------------------------------------------- 평가 절차
@@ -128,5 +179,6 @@ def plot_loss(log_history: list[dict], title="loss"):
     plt.show()
 
 
-__all__ = ["macro_f1", "exact_match", "evaluate", "predict", "run_condition", "error_types",
+__all__ = ["macro_f1", "exact_match", "evaluate", "update_report", "compare_table", "TARGETS",
+           "predict", "run_condition", "error_types",
            "schema_pass_rate", "plot_loss", "golds_of"]

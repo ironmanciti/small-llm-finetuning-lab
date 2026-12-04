@@ -1,4 +1,4 @@
-"""실습 090의 제공 코드 : 풀이 과정과 답변 분리, 두 모델의 응답 비교."""
+"""실습 A40의 제공 코드 : 풀이 과정과 답변 분리, 두 모델의 응답 비교."""
 import pandas as pd
 
 from .generate import chat_info

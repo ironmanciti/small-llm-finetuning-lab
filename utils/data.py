@@ -8,7 +8,7 @@ from .schema import validate
 def data_file(name: str) -> str:
     """학습 · 평가 데이터 파일(train · validation · test)의 경로.
 
-    실습 010이 만든 out/data/{name}.jsonl이 있으면 그 파일, 없으면 저장소의 data/{name}.jsonl.
+    실습 020이 만든 out/data/{name}.jsonl이 있으면 그 파일, 없으면 저장소의 data/{name}.jsonl.
     seed 42로 만들었으면 두 파일의 내용은 같음.
     """
     own = os.path.join("out", "data", f"{name}.jsonl")

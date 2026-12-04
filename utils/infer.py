@@ -1,7 +1,7 @@
-"""실습 110의 결과물 : 문의 문자열을 받아 검증된 dict를 돌려주는 응답 함수.
+"""실습 080의 결과물 : 문의 문자열을 받아 검증된 dict를 돌려주는 응답 함수.
 
     from utils.infer import load, answer
-    load("Qwen/Qwen3-4B-Instruct-2507", "out/qlora-qwen3")
+    load("Qwen/Qwen2.5-1.5B-Instruct", "out/qlora-qwen25")
     answer("주문번호 A1234로 산 무선 이어폰이 일주일째 안 와요.")
     # -> {"category": "배송 문의", "order_id": "A1234", ...}   검증에 실패하면 None
 

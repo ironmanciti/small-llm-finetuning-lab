@@ -1,7 +1,7 @@
-"""고객 문의 합성 데이터 생성 · 정규화 · 중복 제거 · 분할 (실습 010에서 수강생이 각자 실행).
+"""고객 문의 합성 데이터 생성 · 정규화 · 중복 제거 · 분할 (실습 020에서 수강생이 각자 실행).
 
     python tools/make_dataset.py                  # data/에 raw.jsonl, train/validation/test.jsonl 생성
-    python tools/make_dataset.py --out out/data   # 지정한 폴더에 생성 (실습 010)
+    python tools/make_dataset.py --out out/data   # 지정한 폴더에 생성 (실습 020)
 
 seed를 고정하므로 누가 실행해도 같은 데이터가 만들어짐
 

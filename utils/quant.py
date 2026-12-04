@@ -1,4 +1,4 @@
-"""모델 로딩(16비트 · 4비트)과 양자화 확인 (실습 070 · 080 · 100 · 110)."""
+"""모델 로딩(16비트 · 4비트)과 양자화 확인 (실습 040 · 070 · 080 · 090)."""
 import gc
 import time
 
@@ -35,7 +35,7 @@ def load_model(model_id: str, mode: str = "16bit", dtype=None, prepare: bool = F
 
     mode    : "16bit" (FP16 / BF16) 또는 "4bit" (NF4 + Double Quantization)
     prepare : True이면 prepare_model_for_kbit_training()을 적용.
-              실습 080에서 학습할 때와 같은 정밀도로 맞추기 위해 실습 100 · 110에서 사용
+              실습 070에서 학습할 때와 같은 정밀도로 맞추기 위해 실습 080 · 090에서 사용
               (4비트로 저장되지 않은 임베딩 · RMSNorm 등을 FP32로 바꿈)
     """
     dtype = dtype or default_dtype()
@@ -97,7 +97,13 @@ def list_quantized_modules(model):
 
 
 def compare_formats(models: dict, tok, queries: list[str], max_new_tokens=200) -> pd.DataFrame:
-    """같은 문의를 형식별 모델로 생성하고 응답과 생성 시간을 비교 (Greedy)."""
+    """같은 문의를 형식별 모델로 생성하고 응답과 생성 시간을 비교 (Greedy).
+
+    첫 생성에는 GPU 준비 시간이 들어가므로, 형식마다 짧게 한 번 미리 생성한 뒤 측정함.
+    속도는 출력 길이와 관계없는 tokens_per_sec으로 비교.
+    """
+    for m in models.values():
+        chat_info(m, tok, build_messages(queries[0]), max_new_tokens=8)
     rows = []
     for q in queries:
         for name, m in models.items():

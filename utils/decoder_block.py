@@ -1,4 +1,4 @@
-"""실습 020의 제공 모듈 : 소형 Decoder-only Block.
+"""실습 A20의 제공 모듈 : 소형 Decoder-only Block.
 
 구성 :  RMSNorm,  SwiGLU,  causal_mask,  CausalSelfAttention,  DecoderBlock,  check_causality
 Qwen · Llama 한 층과 같은 순서 (Pre-Norm + 잔차 연결).  RoPE와 GQA는 생략.
