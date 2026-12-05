@@ -30,7 +30,7 @@ def _field(preds, name):
     """검증에 실패한 응답은 INVALID로 처리 (빼지 않고 오답으로 계산).
 
     None으로 바꾸면 정답이 null인 문의(주문번호 없음 등)에서 파싱 실패가 정답으로 계산됨
-    (「파싱 실패와 실제 null 구별」 슬라이드).
+    (「형식 · 오분류 · 환각 분석」 슬라이드).
     """
     return [p["obj"][name] if p["ok"] else INVALID for p in preds]
 
