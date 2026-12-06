@@ -7,7 +7,7 @@
          load_dataset("klue/klue", "wos")  ->  train 8,000건, validation 1,000건 (대화 단위)
 사용   : 대화의 첫 고객 발화(text)와 그 발화까지의 상태(state)만 사용
 변환   : state의 "도메인-항목-값" 문자열에서 domain과 4개 항목(지역 · 종류 · 가격대 · 이름)을 꺼내 정답 JSON으로 만듦
-제외   : state가 비어 있는 발화(인사 등), 도메인이 둘 이상인 발화, 택시 · 지하철 발화, 이름 표기가 문의와 다른 발화
+제외   : state가 비어 있는 발화(인사, 조건 없는 요청), 도메인이 둘 이상인 발화, 택시 · 지하철 발화, 이름 표기가 문의와 다른 발화
 분할   : 원본 train -> train · validation,  원본 validation -> test  (seed 42 고정)
 """
 import os
@@ -54,7 +54,7 @@ def to_answer(state: list):
         -> {"domain": "숙소", "area": None, "type": "호텔", "price": "상관없음", "name": None}
     """
     domains = {s.split("-", 2)[0] for s in state}
-    # state가 비어 있거나(인사 등) 도메인이 둘 이상이면 제외
+    # state가 비어 있거나(인사, 조건 없는 요청) 도메인이 둘 이상이면 제외
     if len(domains) != 1:
         return None
     domain = domains.pop()
@@ -74,7 +74,7 @@ def exclude_reason(query: str, state: list) -> str:
     """제외하는 이유.  사용하는 발화이면 ""."""
     domains = {s.split("-", 2)[0] for s in state}
     if not state:
-        return "state 없음 (인사 등)"
+        return "state 없음 (인사, 조건 없는 요청)"
     if len(domains) > 1:
         return "도메인이 둘 이상"
     if not domains <= set(DOMAINS):
